@@ -30,6 +30,10 @@ const camera = new THREE.PerspectiveCamera(57, innerWidth/innerHeight, 0.1, 650)
 camera.position.set(0, 4.2, 10.5);
 const clock = new THREE.Clock();
 let running = false, started = false, speed = 0, steering = 0, distance = 0, qualityHigh = true;
+const MAX_SPEED_KMH = 160;
+const ACCELERATION_KMH_PER_SEC = 20;
+const BRAKING_KMH_PER_SEC = 42;
+const COAST_DECEL_KMH_PER_SEC = 5;
 const keys = {};
 const clamp = THREE.MathUtils.clamp;
 const rand = (a,b)=>a+Math.random()*(b-a);
@@ -141,8 +145,13 @@ let frame=0;
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);frame+=dt;
  if(running){
-  const target=(keys.w||keys.arrowup)?25:(keys.s||keys.arrowdown)?5:16;
-  speed=THREE.MathUtils.damp(speed,target,(keys[' ']?5:1.1),dt);
+  if(keys[' '] || keys.s || keys.arrowdown){
+    speed=Math.max(0,speed-BRAKING_KMH_PER_SEC*dt);
+  }else if(keys.w || keys.arrowup){
+    speed=Math.min(MAX_SPEED_KMH,speed+ACCELERATION_KMH_PER_SEC*dt);
+  }else{
+    speed=Math.max(0,speed-COAST_DECEL_KMH_PER_SEC*dt);
+  }
   steering=THREE.MathUtils.damp(steering,((keys.a||keys.arrowleft)?-1:0)+((keys.d||keys.arrowright)?1:0),5,dt);
   distance+=speed*dt*.19;
   car.position.x=THREE.MathUtils.damp(car.position.x,clamp(car.position.x+steering*dt*3.3,-2.9,2.9),5,dt);
