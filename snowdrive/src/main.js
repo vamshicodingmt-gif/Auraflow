@@ -68,16 +68,51 @@ const hemi=new THREE.HemisphereLight(0xe4f2f7,0x66747a,1.55);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff5e8,2.0);sun.position.set(-38,65,-32);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.camera.near=1;sun.shadow.camera.far=160;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;sun.shadow.radius=4;scene.add(sun);scene.add(sun.target);
 
-// Road, shoulders and soft snowy banks.
-const road=new THREE.Mesh(new THREE.PlaneGeometry(9.4,620),roadMat);road.rotation.x=-Math.PI/2;road.position.set(0,-.06,-240);road.receiveShadow=true;scene.add(road);
-for(const x of [-5.15,5.15]){const bank=new THREE.Mesh(new THREE.BoxGeometry(1.1,.36,620),snowMat);bank.position.set(x,-.04,-240);bank.receiveShadow=true;bank.castShadow=true;scene.add(bank);}
-for(const x of [-4.35,4.35]){const line=new THREE.Mesh(new THREE.BoxGeometry(.075,.012,620),new THREE.MeshBasicMaterial({color:0xe8eeee}));line.position.set(x,.006,-240);scene.add(line);}
+// Winding alpine highway with shoulders, edge lines and roadside barriers.
+function makeRibbon(width, y, material, offset=0) {
+  const verts=[], indices=[], uvs=[];
+  const segments=300, zStart=60, zEnd=-600;
+  for(let i=0;i<=segments;i++){
+    const z=zStart+(zEnd-zStart)*i/segments;
+    const center=Math.sin(-z*.008)*7 + Math.sin(-z*.021)*1.35;
+    for(const side of [-1,1]){
+      verts.push(center+side*width*.5+offset,y,z);
+      uvs.push(side===-1?0:1,i/segments*35);
+    }
+    if(i<segments){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  g.setIndex(indices);g.computeVertexNormals();
+  const mesh=new THREE.Mesh(g,material);mesh.receiveShadow=true;scene.add(mesh);return mesh;
+}
+makeRibbon(9.4,-.06,roadMat);
+makeRibbon(1.2,-.035,snowMat,-5.25);makeRibbon(1.2,-.035,snowMat,5.25);
+makeRibbon(.075,.008,new THREE.MeshBasicMaterial({color:0xe8eeee}),-4.35);
+makeRibbon(.075,.008,new THREE.MeshBasicMaterial({color:0xe8eeee}),4.35);
+for(const side of [-1,1]){
+  const railMat=new THREE.MeshStandardMaterial({color:0x87969a,metalness:.58,roughness:.4});
+  const rail=makeRibbon(.12,.48,railMat,side*5.9);
+  rail.scale.y=1;
+  for(let i=0;i<42;i++){
+    const z=-i*14-4, cx=Math.sin(-z*.008)*7+Math.sin(-z*.021)*1.35+side*5.9;
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.12,.72,.14),railMat);
+    post.position.set(cx,.2,z);post.castShadow=true;scene.add(post);
+  }
+}
 
-// Lake with a true planar reflector, offset to the right of the road.
-const lakeGroup=new THREE.Group();lakeGroup.position.set(23,-.12,-52);scene.add(lakeGroup);
-const lake=new Reflector(new THREE.PlaneGeometry(34,82),{clipBias:.003,textureWidth:Math.min(1024,innerWidth),textureHeight:Math.min(1024,innerHeight),color:0x9bb4bd});
-lake.rotation.x=-Math.PI/2;lake.position.y=.02;lakeGroup.add(lake);
-const lakeEdge=new THREE.Mesh(new THREE.BoxGeometry(34,.35,82),snowMat);lakeEdge.position.y=-.22;lakeGroup.add(lakeEdge);
+// Multiple alpine lake inlets with reflective blue water and snowy shorelines.
+function addAlpineLake(x,z,w,d,tint=0x9bb4bd){
+  const group=new THREE.Group();group.position.set(x,-.12,z);scene.add(group);
+  const water=new Reflector(new THREE.PlaneGeometry(w,d),{clipBias:.003,textureWidth:Math.min(1024,innerWidth),textureHeight:Math.min(1024,innerHeight),color:tint});
+  water.rotation.x=-Math.PI/2;water.position.y=.025;group.add(water);
+  const shore=new THREE.Mesh(new THREE.BoxGeometry(w,.34,d),snowMat);shore.position.y=-.22;shore.receiveShadow=true;group.add(shore);
+  return group;
+}
+addAlpineLake(27,-54,42,112,0x9bbac7);
+addAlpineLake(-31,-166,38,100,0x91b1c2);
+addAlpineLake(42,-330,52,135,0x9bb4bd);
 
 // Pine forest with real shadow-casting trunks and layered boughs.
 const treeGeo=new THREE.ConeGeometry(1,1,7);
@@ -102,8 +137,28 @@ for(let i=0;i<76;i++){
     const t=makeTree(x,z+rand(-3,3),rand(.75,1.55));scene.add(t);trees.push(t);
   }
 }
-// Distant mountain silhouettes.
-for(let i=0;i<13;i++){const m=new THREE.Mesh(new THREE.ConeGeometry(rand(12,24),rand(24,48),7),new THREE.MeshStandardMaterial({color:0x83979f,roughness:1}));m.position.set((i-6)*28,rand(8,15),-175-rand(0,35));m.rotation.z=rand(-.1,.1);scene.add(m);}
+// Layered Sierra Nevada ranges: rocky lower slopes and bright snow-capped summits.
+const rockMats=[0x71838a,0x82959c,0x91a2a8,0x657980].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
+const peakSnow=new THREE.MeshStandardMaterial({color:0xeaf1f2,roughness:.96});
+for(let row=0;row<3;row++){
+  for(let i=0;i<17;i++){
+    const x=(i-8)*27+rand(-8,8), z=-155-row*105-rand(0,35);
+    const h=rand(32,72)-row*5, radius=rand(19,34);
+    const mountain=new THREE.Mesh(new THREE.ConeGeometry(radius,h,7,3),rockMats[Math.floor(Math.random()*rockMats.length)]);
+    mountain.position.set(x,h*.42,z);mountain.rotation.y=rand(0,Math.PI);mountain.castShadow=true;scene.add(mountain);
+    const cap=new THREE.Mesh(new THREE.ConeGeometry(radius*.62,h*.48,7,2),peakSnow);
+    cap.position.set(x,h*.77,z);cap.rotation.y=mountain.rotation.y;cap.castShadow=true;scene.add(cap);
+    const foothill=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),snowMat);
+    foothill.scale.set(radius*1.45,rand(8,15),radius*1.2);foothill.position.set(x,2,z+12);foothill.receiveShadow=true;scene.add(foothill);
+  }
+}
+// Rolling snow berms and rocky alpine terrain flanking the highway.
+for(let side of [-1,1]) for(let i=0;i<24;i++){
+  const mound=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),i%3? snowMat:rockMats[i%rockMats.length]);
+  mound.scale.set(rand(5,13),rand(2,7),rand(9,22));
+  mound.position.set(side*rand(9,19),mound.scale.y*.55,-i*24-rand(0,10));
+  mound.receiveShadow=true;mound.castShadow=true;scene.add(mound);
+}
 
 // A single understated winter coupe.
 const car=new THREE.Group();scene.add(car);car.position.set(0,0,2.3);
@@ -161,7 +216,7 @@ function animate(){
   camera.position.y=4.15+Math.sin(frame*1.1)*.035;
   camera.lookAt(car.position.x*.3,1.15,-12);
   speedText.textContent=String(Math.round(speed)).padStart(2,'0');
-  trees.forEach(t=>{t.position.z+=speed*dt*.19;if(t.position.z>15)t.position.z-=trees.length>0?550:550;});
+  trees.forEach(t=>{t.position.z+=speed*dt*.19;if(t.position.z>15)t.position.z-=550;});
   snowParticles.position.z+=speed*dt*.05;
   const p=snowGeo.attributes.position;
   for(let i=0;i<snowCount;i++){p.array[i*3+1]-=dt*(.7+snowSizes[i]*8);p.array[i*3]+=(Math.sin(frame+i)*.0008);if(p.array[i*3+1]<0){p.array[i*3+1]=rand(12,25);p.array[i*3+2]=rand(-160,20);}}
