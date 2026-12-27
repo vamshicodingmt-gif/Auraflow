@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "vite"
+    },
+    "snowdrive": {
+      "root": "snowdrive",
+      "framework": "vite"
+    },
+    "voiceflow-lite": {
+      "root": "voiceflow-lite",
+      "runtime": "python"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "snowdrive"
+      }
+    }
+  ]
+}
